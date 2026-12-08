@@ -21,11 +21,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # TEMPORARY: Inspect GitHub OIDC claims
+      - name: Inspect OIDC claims
+        shell: bash
+        run: |
+          TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+
+          export TOKEN
+
+          python3 -c '
+          import os, json, base64
+          p = os.environ["TOKEN"].split(".")[1]
+          p += "=" * (-len(p) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(p))
+          print("SUB:", claims["sub"])
+          print("AUD:", claims["aud"])
+          '
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::821014378782:role/GithubActionsDeployRole
-          aws-region:  us-east-1
+          aws-region: us-east-1
 
       - name: Sync website to S3
         run: |
